@@ -425,3 +425,39 @@ export async function createReturnOrder(
     returnOrderId: json?.returnOrderId,
   };
 }
+
+/**
+ * Legger returens sporingsnummer på den OPPRINNELIGE kundeordren i Ongoing
+ * som retursporing (PUT /orders/{orderId}/orderTracking, isReturnTracking=true).
+ *
+ * Bakgrunn (nov. 2026): "tracking" på selve returordren (PUT /returnOrders)
+ * tas imot av Ongoing, men vises ikke noe sted - GetReturnOrderModel har ikke
+ * engang feltet. Det Ongoing viser er retursporing/returfraktsedel på
+ * kundeordren (GetOrderModel.returnTracking / orderInfo.returnWayBill), og det
+ * er dit lageret kan gå for å spore pakken.
+ *
+ * Feiler aldri hele returen - returnerer bare ok/feil for logging.
+ */
+export async function setReturnTrackingOnOrder(params: {
+  orderId: number;
+  waybill: string;
+  trackingUrl: string;
+}): Promise<{ success: boolean; errorMessage?: string }> {
+  try {
+    const res = await ongoingFetch(`/orders/${params.orderId}/orderTracking`, {
+      method: "PUT",
+      body: JSON.stringify({
+        waybill: params.waybill,
+        trackingUrl: params.trackingUrl,
+        isReturnTracking: true,
+      }),
+    });
+    const text = await res.text().catch(() => "");
+    if (!res.ok) {
+      return { success: false, errorMessage: `Ongoing (${res.status}): ${text}` };
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, errorMessage: (err as Error).message };
+  }
+}

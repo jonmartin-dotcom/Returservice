@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { lookupOrderByNumber, getArticlePackageInfo, createReturnOrder } from "@/lib/ongoing";
+import { setReturnTrackingOnOrder, lookupOrderByNumber, getArticlePackageInfo, createReturnOrder } from "@/lib/ongoing";
 import { createReturnShipment } from "@/lib/bring";
 import { env } from "@/lib/env";
 import { sendReturnNotification } from "@/lib/notify";
@@ -151,6 +151,27 @@ export async function POST(req: NextRequest) {
       trackingNumber: shipment.consignmentNumber,
       trackingUrl: shipment.trackingUrl,
     });
+    console.log(
+      `[ongoing] returordre ${returnOrderNumber}: ${ongoingResult.success ? "OK" : "FEIL"}` +
+        (ongoingResult.returnOrderId ? ` (returnOrderId ${ongoingResult.returnOrderId})` : "")
+    );
+
+    // 2b) Sporingsnummeret som retursporing på kundeordren i Ongoing - det er
+    // der Ongoing faktisk viser det (nov. 2026). Feil her stopper ikke returen.
+    if (shipment.consignmentNumber) {
+      const trackingResult = await setReturnTrackingOnOrder({
+        orderId: order.orderId,
+        waybill: shipment.consignmentNumber,
+        trackingUrl:
+          shipment.trackingUrl ||
+          `https://sporing.bring.no/sporing/${encodeURIComponent(shipment.consignmentNumber)}`,
+      });
+      if (trackingResult.success) {
+        console.log(`[ongoing] retursporing ${shipment.consignmentNumber} lagt på ordre ${order.orderId}`);
+      } else {
+        console.error(`[ongoing] klarte ikke å legge retursporing på ordre ${order.orderId}:`, trackingResult.errorMessage);
+      }
+    }
 
     // 3) E-postvarsel til vareeier + lager med sporingsnummer (nov. 2026).
     // Sendes også om Ongoing feilet - pakken er uansett booket og på vei.
