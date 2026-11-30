@@ -35,6 +35,15 @@ function authHeaders() {
   };
 }
 
+// Bring avviser navn over ca. 35 tegn (BOOK-INPUT-106 "Name field too long" og
+// BOOK-INPUT-110 "Contact person field too long"), både for avsender og
+// mottaker. Kortes ned her i stedet for å la hele returen feile (nov. 2026).
+const BRING_NAME_MAX = 35;
+function fitName(value: string | undefined): string {
+  const v = (value || "").replace(/\s+/g, " ").trim();
+  return v.length <= BRING_NAME_MAX ? v : v.slice(0, BRING_NAME_MAX).trim();
+}
+
 const JSON_HEADERS = {
   "Content-Type": "application/json",
   Accept: "application/json",
@@ -164,24 +173,26 @@ export async function createReturnShipment(
         },
         parties: {
           sender: {
-            name: params.fromAddress.name,
+            name: fitName(params.fromAddress.name),
             addressLine: params.fromAddress.street,
             postalCode: params.fromAddress.postalCode,
             city: params.fromAddress.city,
             countryCode: params.fromAddress.countryCode,
             contact: {
-              name: params.fromAddress.name,
+              name: fitName(params.fromAddress.name),
               email: params.fromAddress.email || undefined,
               phoneNumber: params.fromAddress.phone || undefined,
             },
           },
           recipient: {
-            name: warehouse.name,
+            name: fitName(warehouse.name),
             addressLine: warehouse.street,
             postalCode: warehouse.postalCode,
             city: warehouse.city,
             countryCode: warehouse.countryCode,
-            ...(recipientContact ? { contact: recipientContact } : {}),
+            ...(recipientContact
+              ? { contact: { ...recipientContact, name: fitName(recipientContact.name) } }
+              : {}),
           },
         },
         packages: [
