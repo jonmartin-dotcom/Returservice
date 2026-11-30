@@ -388,14 +388,9 @@ export async function createReturnOrder(
         name: params.reasonLabel,
       },
     })),
-    tracking: params.trackingNumber
-      ? [
-          {
-            waybill: params.trackingNumber,
-            trackingUrl: params.trackingUrl,
-          },
-        ]
-      : undefined,
+    // NB: ikke send "tracking" her - Ongoing kopierer det til kundeordren som
+    // retursporing, og setReturnTrackingOnOrder() gjør det allerede. Begge
+    // deler ga samme nummer to ganger ("Retursporing ordre" + "ordre 2").
   };
 
   let res: Response;
