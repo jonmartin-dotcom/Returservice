@@ -16,6 +16,7 @@
 //   https://api.bring.com/booking/api-docs      (maskinlesbar OpenAPI-spec)
 
 import { env } from "./env";
+import { warehouseRecipientContact } from "./return-contact";
 
 function baseUrl() {
   return "https://api.bring.com/booking/api";
@@ -144,6 +145,9 @@ export async function createReturnShipment(
   const warehouse = env.warehouseAddress;
   const pkg = calculateCubePackage(params.items);
   const isQr = params.deliveryMethod === "QR";
+  // Kontaktperson på lageret (nov. 2026): gjør at Bring varsler lageret når
+  // pakken er kommet til hentestedet, så den ikke sendes tilbake etter 7 dager.
+  const recipientContact = warehouseRecipientContact();
 
   const productId = isQr ? env.bringQrReturnProductId : env.bringReturnProductId;
 
@@ -177,6 +181,7 @@ export async function createReturnShipment(
             postalCode: warehouse.postalCode,
             city: warehouse.city,
             countryCode: warehouse.countryCode,
+            ...(recipientContact ? { contact: recipientContact } : {}),
           },
         },
         packages: [
@@ -256,7 +261,9 @@ export async function createReturnShipment(
 
   return {
     consignmentNumber: String(consignmentNumber),
-    trackingUrl: confirmation?.links?.tracking,
+    trackingUrl:
+      confirmation?.links?.tracking ||
+      `https://sporing.bring.no/sporing/${encodeURIComponent(String(consignmentNumber))}`,
     labelPdfBase64,
     labelUrl,
     qrCodeLink: pkgConfirmation?.qrCodeLink,

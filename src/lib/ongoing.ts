@@ -367,7 +367,15 @@ export async function createReturnOrder(
     customerOrder: {
       orderId: params.orderId,
     },
-    comment: params.comment,
+    // Sporingsnummeret legges også i kommentarfeltene (nov. 2026): "tracking"-
+    // feltet under lagres av Ongoing, men vises ikke på returordren i
+    // Ongoing sitt grensesnitt (og finnes heller ikke i GetReturnOrderModel).
+    comment: params.trackingNumber
+      ? `Sporingsnr: ${params.trackingNumber}${params.comment ? ` | ${params.comment}` : ""}`
+      : params.comment,
+    returnOrderHandlingComment: params.trackingNumber
+      ? `Bring sporingsnr: ${params.trackingNumber}${params.trackingUrl ? ` - ${params.trackingUrl}` : ""}`
+      : undefined,
     warehouseId: env.ongoingWarehouseId,
     returnOrderLines: params.lines.map((line, index) => ({
       returnOrderRowNumber: String(index + 1),

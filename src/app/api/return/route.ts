@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { lookupOrderByNumber, getArticlePackageInfo, createReturnOrder } from "@/lib/ongoing";
 import { createReturnShipment } from "@/lib/bring";
 import { env } from "@/lib/env";
+import { sendReturnNotification } from "@/lib/notify";
 import { RETURN_REASONS, type ReturnRequest, type ReturnRequestResult } from "@/lib/types";
 
 // Ongoing sin faktiske enhet for lengde/bredde/høyde på artikler er IKKE
@@ -148,6 +149,36 @@ export async function POST(req: NextRequest) {
       comment: body.message || "",
       lines: body.lines,
       trackingNumber: shipment.consignmentNumber,
+      trackingUrl: shipment.trackingUrl,
+    });
+
+    // 3) E-postvarsel til vareeier + lager med sporingsnummer (nov. 2026).
+    // Sendes også om Ongoing feilet - pakken er uansett booket og på vei.
+    // Feil her stopper aldri returen for kunden.
+    const articleNames = new Map(order.lines.map((l) => [l.orderLineId, l.articleName]));
+    await sendReturnNotification({
+      returnOrderNumber,
+      orderNumber: order.orderNumber,
+      trackingNumber: shipment.consignmentNumber,
+      trackingUrl: shipment.trackingUrl,
+      deliveryMethod,
+      reasonLabel,
+      message: body.message,
+      customer: {
+        name: `${body.firstName} ${body.lastName}`,
+        email: body.email,
+        phone: body.phone,
+        street: body.address.street,
+        postalCode: body.address.postalCode,
+        city: body.address.city,
+      },
+      lines: body.lines.map((l) => ({
+        articleNumber: l.articleNumber,
+        articleName: articleNames.get(l.orderLineId),
+        quantity: l.quantity,
+      })),
+      ongoingOk: ongoingResult.success,
+      ongoingError: ongoingResult.errorMessage,
     });
 
     if (!ongoingResult.success) {
